@@ -1,0 +1,27 @@
+# IA / agentes / contexto
+.agents/
+skills-lock.json
+TRADING_BOT_PLAN.md
+GUIA_INSTALACION.md
+proyect_state.md
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# Node / build
+node_modules/
+dist/
+build/
+coverage/
+
+# Logs y salidas
+*.log
+*.txt
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
