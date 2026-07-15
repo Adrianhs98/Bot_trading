@@ -10,11 +10,11 @@ El bot tecnico confirma con indicadores cerrados; la IA actua como guia contextu
 
 - Senales tecnicas en tiempo real por WebSocket
 - Pronosticos IA por horizonte: `M1/M5` (corto plazo) y `M15` (contexto macro)
-- Fallback automatico entre proveedores IA: Gemini → Groq → OpenRouter → Ollama
+- Fallback automatico entre proveedores IA: Gemini -> Groq -> OpenRouter -> Ollama
 - Redis como capa rapida de contexto y cache
 - PostgreSQL para historial y respaldo
 - Frontend tipo chat premium (estilo WhatsApp, dark mode, glassmorphism)
-- Soporte para multiples pares via variable de entorno
+- Soporte para multiples pares via variable de entorno, con cadencias escalonadas y limite global de IA
 - Suite de pruebas automatizadas (`14/14` aprobadas)
 
 ---
@@ -23,31 +23,23 @@ El bot tecnico confirma con indicadores cerrados; la IA actua como guia contextu
 
 | Capa | Tecnologia |
 |---|---|
-| Backend | Node.js · Express · WebSocket (`ws`) |
-| Frontend | React 19 · Vite · Vanilla CSS |
+| Backend | Node.js / Express / WebSocket (`ws`) |
+| Frontend | React 19 / Vite / Vanilla CSS |
 | Base de datos | PostgreSQL 15 |
 | Cache | Redis 7 |
 | Datos de mercado | TwelveData API |
-| IA | Gemini · Groq · OpenRouter · Ollama |
+| IA | Gemini / Groq / OpenRouter / Ollama |
 
 ---
 
 ## Arquitectura
 
-```
-Backend (puerto 3005)          Frontend (puerto 5173)
-┌─────────────────────┐        ┌──────────────────────┐
-│  signalEngine.js    │──WS───▶│  Interfaz tipo chat  │
-│  (motor tecnico)    │        │  - SignalMessage      │
-│                     │        │  - HistoryPanel       │
-│  forecastEngine.js  │──WS───▶│  - StatsBar           │
-│  (motor IA)         │        └──────────────────────┘
-└─────────────────────┘
-        │
-   Redis · PostgreSQL
-```
+~~~text
+TwelveData API -> signalEngine -> Redis/PostgreSQL -> WebSocket -> Frontend
+TwelveData API -> forecastEngine -> IA providers -> WebSocket -> Frontend
+~~~
 
-### Canal 1 — Senales tecnicas
+### Canal 1 - Senales tecnicas
 
 `backend/signalEngine.js`
 
@@ -56,7 +48,7 @@ Backend (puerto 3005)          Frontend (puerto 5173)
 - Guarda senales en PostgreSQL y en Redis (`signals:recent`)
 - Emite por WebSocket sin depender de la IA
 
-### Canal 2 — Pronostico IA
+### Canal 2 - Pronostico IA
 
 `backend/forecastEngine.js`
 
@@ -74,31 +66,31 @@ Backend (puerto 3005)          Frontend (puerto 5173)
 
 ```
 .
-├── backend/
-│   ├── analysis/
-│   │   ├── marketContext.js      # Contexto compacto del mercado
-│   │   ├── forecastPolicy.js     # Politica de evaluacion de respuesta IA
-│   │   └── gemini.js
-│   ├── cache/
-│   ├── config/
-│   ├── db/
-│   ├── indicators/
-│   │   └── vip-script.js         # Logica tecnica principal (no modificar)
-│   ├── services/
-│   │   └── signalHistory.js      # Gestion de fuentes de historial
-│   ├── ws/
-│   ├── signalEngine.js
-│   ├── forecastEngine.js
-│   └── index.js
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   │   └── useWebSocket.js
-│   │   └── App.jsx
-│   └── vite.config.js
-├── docker-compose.yml
-└── .env.example
+++-- backend/
++|   ++-- analysis/
++|   +|   ++-- marketContext.js      # Contexto compacto del mercado
++|   +|   ++-- forecastPolicy.js     # Politica de evaluacion de respuesta IA
++|   +|   +++-- gemini.js
++|   ++-- cache/
++|   ++-- config/
++|   ++-- db/
++|   ++-- indicators/
++|   +|   +++-- vip-script.js         # Logica tecnica principal (no modificar)
++|   ++-- services/
++|   +|   +++-- signalHistory.js      # Gestion de fuentes de historial
++|   ++-- ws/
++|   ++-- signalEngine.js
++|   ++-- forecastEngine.js
++|   +++-- index.js
+++-- frontend/
++|   ++-- src/
++|   +|   ++-- components/
++|   +|   ++-- hooks/
++|   +|   +|   +++-- useWebSocket.js
++|   +|   +++-- App.jsx
++|   +++-- vite.config.js
+++-- docker-compose.yml
++++-- .env.example
 ```
 
 ---
@@ -137,6 +129,10 @@ cp .env.example backend/.env
 | `PAIRS` | Pares separados por coma (ej. `AUD/CAD,EUR/USD`) |
 | `PORT` | Puerto del backend (default `3005`) |
 | `POLL_INTERVAL_MS` | Intervalo del ciclo tecnico en ms |
+| PAIR | Par principal de compatibilidad |
+| FORECAST_SHORT_INTERVALS_MIN | Cadencias M1/M5 por posicion en PAIRS (default 5,7,9) |
+| FORECAST_M15_INTERVALS_MIN | Cadencias M15 por posicion en PAIRS (default 15,17,19) |
+| AI_MAX_CALLS_PER_MINUTE | Limite global de intentos a proveedores IA (default 6) |
 | `REDIS_HOST` / `REDIS_PORT` | Redis local |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Redis en la nube (alternativa) |
 | `DATABASE_URL` | Conexion PostgreSQL completa |
@@ -184,3 +180,4 @@ La suite valida limpieza de datos, normalizacion de pronosticos, coherencia de m
 ## Aviso
 
 Este proyecto es una herramienta de apoyo y no una garantia de resultado. Las senales y pronosticos deben usarse con criterio propio y gestion de riesgo adecuada.
+
