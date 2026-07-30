@@ -181,3 +181,27 @@ La suite valida limpieza de datos, normalizacion de pronosticos, coherencia de m
 
 Este proyecto es una herramienta de apoyo y no una garantia de resultado. Las senales y pronosticos deben usarse con criterio propio y gestion de riesgo adecuada.
 
+
+
+## Proteccion contra limites de TwelveData
+
+El cliente de mercado evita rafagas que pueden activar el limite de las cuentas gratuitas:
+
+- Comparte solicitudes iguales que ya estan en curso.
+- Serializa las consultas con un intervalo minimo configurable.
+- Rota las claves disponibles cuando TwelveData devuelve 429.
+- Activa un cooldown para no repetir solicitudes durante la ventana de limite.
+- Usa cache stale temporal cuando existe una respuesta previa valida.
+
+Variables recomendadas:
+
+| Variable | Valor recomendado | Funcion |
+|---|---:|---|
+| TWELVEDATA_REQUESTS_PER_MINUTE | 8 | Limite local conservador |
+| TWELVEDATA_MIN_INTERVAL_MS | 7500 | Separacion minima entre consultas |
+| TWELVEDATA_RATE_LIMIT_COOLDOWN_MS | 60000 | Espera despues de un 429 |
+| TWELVEDATA_STALE_TTL_SECONDS | 3600 | Retencion del ultimo contexto valido |
+
+El contador local es solo una proteccion del proceso; el limite real depende del plan y del estado de cada clave en TwelveData.
+
+---
